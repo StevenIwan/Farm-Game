@@ -1,0 +1,38 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Kotlin
+.kotlin/
+
+# Android build artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+/profile
+
+# Kiro
+/.kiro/backups
+/.kiro/shots
+/.kiro/skills
+
+# Logs & OS files
+*.log
+Thumbs.db
+
+# Keystore (jangan commit kunci penandatanganan)
+*.jks
+*.keystore
