@@ -95,16 +95,39 @@ object Farmer {
             sphere(sx * .16f, .1f, 0f, .032f, .046f, .03f, 6, 4, SKIN, SKIN_SHADE)
             sphere(sx * .166f, .1f, .008f, .016f, .026f, .015f, 5, 3, SKIN_SHADE)
         }
-        // Rambut belakang, cambang di depan telinga, & poni menyembul dari topi
-        sphere(0f, .15f, -.045f, .166f, .145f, .135f, 12, 7, hair)
-        for (sx in floatArrayOf(-1f, 1f)) {
-            val cx = sx * .138f
-            box(cx - .02f, .085f, .02f, cx + .02f, .185f, .075f, hair, hairHi)
+        // Rambut penuh & menyatu tanpa celah: mahkota penuh, jembatan pelipis, tengkuk, cambang, & poni berlapis
+        val hairShade = shade(hair, .84f)
+        sphere(0f, .186f, -.01f, .171f, .084f, .165f, 16, 8, hair, hairShade)
+        sphere(0f, .125f, -.042f, .166f, .112f, .135f, 14, 7, hairShade, hair)
+        for (k in -2..2) {
+            val rad = k * 19f * kotlin.math.PI.toFloat() / 180f
+            push()
+            translate(kotlin.math.sin(rad) * .125f, .085f, -kotlin.math.cos(rad) * .145f - .01f)
+            rotX(22f); rotZ(k * 8f)
+            cyl(0f, -.065f, 0f, .008f, .038f, .082f, 6, hairShade, topColor = hair)
+            pop()
         }
-        push(); translate(0f, .185f, .115f); rotX(18f)
-        sphere(-.07f, 0f, 0f, .055f, .04f, .055f, 7, 4, hair, hairHi)
-        sphere(.01f, .005f, .01f, .065f, .042f, .06f, 7, 4, hairHi, hair)
-        sphere(.08f, -.005f, 0f, .05f, .038f, .052f, 7, 4, hair)
+        for (sx in floatArrayOf(-1f, 1f)) {
+            sphere(sx * .125f, .165f, .02f, .052f, .058f, .078f, 8, 5, hair, hairShade)
+            push(); translate(sx * .148f, .175f, .046f); rotX(-14f); rotZ(-sx * 8f)
+            cyl(0f, -.088f, 0f, .008f, .034f, .1f, 7, hair, topColor = hairHi)
+            pop()
+
+            push(); translate(sx * .118f, .192f, .086f); rotX(-16f); rotZ(sx * 20f)
+            cyl(0f, -.032f, 0f, .012f, .038f, .052f, 7, hair, topColor = hairHi)
+            pop()
+        }
+        push(); translate(-.015f, .2f, .138f); rotX(-20f); rotZ(-14f)
+        sphere(0f, 0f, 0f, .052f, .028f, .032f, 8, 5, hairHi, hair)
+        cyl(0f, -.024f, 0f, .012f, .038f, .034f, 7, hair, topColor = hairHi)
+        pop()
+        push(); translate(-.078f, .198f, .114f); rotX(-18f); rotZ(-18f)
+        sphere(0f, 0f, 0f, .044f, .027f, .03f, 8, 5, hair, hairShade)
+        cyl(0f, -.022f, 0f, .01f, .032f, .032f, 7, hairShade, topColor = hair)
+        pop()
+        push(); translate(.054f, .2f, .126f); rotX(-20f); rotZ(18f)
+        sphere(0f, 0f, 0f, .046f, .027f, .03f, 8, 5, hairHi, hair)
+        cyl(0f, -.022f, 0f, .01f, .032f, .032f, 7, hair, topColor = hairHi)
         pop()
         // Mata ekspresif: sklera putih, iris, kilau mata, & alis miring
         for (sx in floatArrayOf(-1f, 1f)) {
@@ -352,6 +375,56 @@ object FisherModel {
 
 // ---------------------------------------------------------------- sapi
 
+enum class CowVariant(
+    val coat: Int,
+    val under: Int,
+    val spot: Int,
+    val muzzle: Int,
+    val muzzleShade: Int,
+    val muzzleTop: Int,
+    val nostril: Int,
+    val collar: Int,
+    val tuft: Int,
+    val tuftShade: Int,
+    val hoof: Int,
+    val hoofHi: Int,
+    val udder: Int,
+    val udderShade: Int,
+    val earInnerLeft: Int,
+    val earInnerRight: Int,
+    val hornBase: Int,
+    val hornTip: Int
+) {
+    HOLSTEIN(
+        0xF4F2EE, 0xD6D0C7, 0x2A2624,
+        0xF4B9BF, 0xDE979F, 0xF6C5C9, 0x6C383A,
+        0xC0392B, 0xF8F5EE, 0xEEE8DC,
+        0x362922, 0x4E3C32, 0xF2A7B5, 0xDF8C9C,
+        0xF0ADB6, 0xDF98A2, 0xE8DEC8, 0xF4ECDA
+    ),
+    BROWN(
+        0xC2834E, 0xA26639, 0xF4E8D4,
+        0xF2D3BA, 0xD9B396, 0xF6DFCC, 0x5C3626,
+        0x3E7A47, 0xE3B17E, 0xCC9762,
+        0x2D211B, 0x46352C, 0xF0B2B8, 0xD9929A,
+        0xEBB1B4, 0xEBB1B4, 0xE6DAC2, 0xF5EEDB
+    ),
+    CREAM(
+        0xF5EAD2, 0xDECBB0, 0x9C5B32,
+        0xF6C2C2, 0xDF9FA1, 0xF8D0D0, 0x6D3C39,
+        0x3D7FB5, 0xFBF4E4, 0xEFE3CA,
+        0x3E2D24, 0x574135, 0xF2A7B5, 0xDF8C9C,
+        0xF2B4BC, 0xE09AA4, 0xE8DEC8, 0xF6EFE0
+    ),
+    PINK(
+        0xFBE0E4, 0xEBC0C9, 0xD86B86,
+        0xF5B0C0, 0xDE8EA2, 0xF9C6D2, 0x7D3549,
+        0x9A4C78, 0xFFF0F3, 0xF7D8E0,
+        0x683C48, 0x82505D, 0xF7B6C4, 0xE597A8,
+        0xF59EB0, 0xF28FA4, 0xF7E7E0, 0xFFF7F4
+    )
+}
+
 object CowModel {
     const val LEG_Y = .48f
     val legPos = arrayOf(-.17f to .3f, .17f to .3f, -.17f to -.32f, .17f to -.32f)
@@ -360,85 +433,236 @@ object CowModel {
     const val HEAD_Y = .94f
     const val HEAD_Z = .54f
 
-    fun body() = MeshBuilder().apply {
-        val white = 0xF4F2EE
-        val under = 0xD3CEC6
-        val black = 0x2A2624
+    fun body(variant: CowVariant = CowVariant.HOLSTEIN) = MeshBuilder().apply {
+        val coat = variant.coat
+        val under = variant.under
+        val spot = variant.spot
         // Tubuh utama bulat gemuk + punuk bahu lembut
-        sphere(0f, .73f, 0f, .33f, .31f, .56f, 16, 9, white, under)
-        sphere(0f, .84f, .24f, .24f, .22f, .24f, 12, 7, white, under)
-        // Corak Holstein menyatu halus mengikuti kontur tubuh
-        val spots = listOf(
-            floatArrayOf(.24f, .8f, .14f, .14f),
-            floatArrayOf(-.23f, .78f, -.18f, .16f),
-            floatArrayOf(.12f, .94f, -.24f, .15f),
-            floatArrayOf(-.18f, .78f, .3f, .13f),
-            floatArrayOf(.22f, .65f, -.32f, .14f),
-            floatArrayOf(-.08f, .97f, .06f, .12f)
-        )
-        for (s in spots) {
-            val r = s[3]
-            sphere(s[0], s[1], s[2], r, r * .88f, r * 1.15f, 10, 6, black)
+        sphere(0f, .73f, 0f, .33f, .31f, .56f, 16, 10, coat, under)
+        sphere(0f, .835f, .22f, .24f, .215f, .24f, 12, 7, coat, under)
+        // Corak rata mengikuti kontur elipsoid tubuh (tanpa tonjolan menggumpal)
+        fun bodySpot(ux: Float, uy: Float, uz: Float, s: Float) {
+            val l = kotlin.math.sqrt(ux * ux + uy * uy + uz * uz).coerceAtLeast(1e-4f)
+            val nx = ux / l; val ny = uy / l; val nz = uz / l
+            val depth = 1.018f - s
+            sphere(nx * .33f * depth, .73f + ny * .31f * depth, nz * .56f * depth, .33f * s, .31f * s, .56f * s, 10, 6, spot)
         }
+        bodySpot(-.78f, .45f, -.15f, .37f)
+        bodySpot(-.62f, .68f, -.36f, .29f)
+        bodySpot(-.88f, .14f, .06f, .21f)
+        bodySpot(.8f, .38f, .26f, .33f)
+        bodySpot(.62f, .65f, .1f, .24f)
+        bodySpot(.76f, .3f, -.58f, .33f)
+        bodySpot(.42f, .68f, -.66f, .24f)
+        bodySpot(-.72f, .28f, .56f, .23f)
+        bodySpot(.86f, -.05f, -.16f, .16f)
+        bodySpot(-.45f, .72f, .44f, .17f)
         // Ambing susu merah muda & 4 puting rapi
-        sphere(0f, .455f, -.24f, .125f, .085f, .135f, 10, 5, 0xF2A7B5, 0xDF8C9C)
+        sphere(0f, .455f, -.24f, .125f, .085f, .135f, 10, 5, variant.udder, variant.udderShade)
         for (k in 0..3) {
             val tx = if (k % 2 == 0) -.052f else .052f
             val tz = if (k < 2) -.19f else -.29f
-            cyl(tx, .355f, tz, .018f, .014f, .055f, 6, 0xE88FA0)
+            cyl(tx, .355f, tz, .018f, .013f, .055f, 6, shade(variant.udder, .94f))
         }
-        // Leher + kalung kulit merah & lonceng sapi emas
-        sphere(0f, .86f, .43f, .185f, .2f, .2f, 12, 7, white, under)
+        // Leher + kalung kulit & lonceng emas berkilau
+        sphere(0f, .86f, .43f, .185f, .2f, .2f, 12, 7, coat, under)
         push(); translate(0f, .85f, .5f); rotX(35f)
-        cyl(0f, -.02f, 0f, .19f, .18f, .05f, 14, 0xC0392B, cap = false)
+        cyl(0f, -.02f, 0f, .192f, .182f, .052f, 14, variant.collar, cap = false)
         pop()
-        cyl(0f, .64f, .59f, .046f, .032f, .075f, 10, 0xE6BD45, topColor = 0xC99C2C)
-        sphere(0f, .64f, .59f, .022f, .022f, .022f, 6, 4, 0xB88620)
+        cyl(0f, .695f, .585f, .012f, .012f, .04f, 6, 0xD9A832)
+        cyl(0f, .632f, .59f, .048f, .03f, .072f, 12, 0xF0C748, topColor = 0xC99C2C)
+        sphere(0f, .625f, .59f, .02f, .02f, .02f, 6, 4, 0xB88620)
+    }
+
+    fun head(variant: CowVariant = CowVariant.HOLSTEIN) = MeshBuilder().apply {
+        val coat = variant.coat
+        val under = variant.under
+        val spot = variant.spot
+        // Titik putar di leher (y = HEAD_Y = .94, z = HEAD_Z = .54)
+        sphere(0f, .025f, .085f, .172f, .168f, .195f, 16, 10, coat, under)
+        for (sx in floatArrayOf(-1f, 1f)) sphere(sx * .072f, -.045f, .135f, .112f, .096f, .115f, 12, 7, coat, under)
+        // Corak kepala rata kontur di pelipis kanan (aman di belakang mata kanan) & belakang telinga kiri
+        fun headSpot(ux: Float, uy: Float, uz: Float, s: Float) {
+            val l = kotlin.math.sqrt(ux * ux + uy * uy + uz * uz).coerceAtLeast(1e-4f)
+            val nx = ux / l; val ny = uy / l; val nz = uz / l
+            val depth = 1.028f - s
+            sphere(nx * .172f * depth, .025f + ny * .168f * depth, .085f + nz * .195f * depth, .172f * s, .168f * s, .195f * s, 9, 5, spot)
+        }
+        headSpot(.64f, .64f, .36f, .34f)
+        headSpot(.88f, .25f, .05f, .31f)
+        headSpot(-.88f, -.08f, -.18f, .28f)
+        // Jambul dahi lembut 3 helai
+        sphere(0f, .176f, .112f, .064f, .042f, .062f, 8, 5, variant.tuft)
+        sphere(-.044f, .168f, .118f, .044f, .032f, .048f, 7, 4, variant.tuftShade)
+        sphere(.044f, .168f, .118f, .044f, .032f, .048f, 7, 4, variant.tuftShade)
+        // Moncong lebar lembut, lubang hidung miring, senyum, & lidah kecil
+        sphere(0f, -.072f, .255f, .136f, .096f, .096f, 14, 7, variant.muzzle, variant.muzzleShade)
+        sphere(0f, -.026f, .228f, .078f, .044f, .052f, 8, 4, variant.muzzleTop)
+        for (sx in floatArrayOf(-1f, 1f)) {
+            push(); translate(sx * .054f, -.056f, .34f); rotZ(-sx * 24f)
+            sphere(0f, 0f, 0f, .022f, .017f, .012f, 6, 4, variant.nostril)
+            pop()
+        }
+        box(-.042f, -.125f, .322f, .042f, -.114f, .338f, 0x8A4549)
+        sphere(0f, -.128f, .328f, .022f, .012f, .014f, 6, 3, 0xE87B88)
+        // Sepasang mata besar berkilau ganda + bulu mata + rona pipi hangat
+        for (sx in floatArrayOf(-1f, 1f)) {
+            push(); translate(sx * .112f, .048f, .218f); rotZ(90f); rotX(sx * 28f); rotZ(-90f)
+            sphere(0f, 0f, 0f, .036f, .041f, .022f, 10, 6, 0xFAFAF8)
+            push(); translate(0f, .028f, .006f); rotZ(-sx * 10f)
+            box(-.032f, -.007f, -.012f, .032f, .008f, .015f, 0x2A1F1A)
+            pop()
+            sphere(sx * .002f, -.002f, .014f, .027f, .033f, .016f, 9, 5, 0x1C1410)
+            sphere(-sx * .008f, .01f, .026f, .01f, .011f, .006f, 6, 4, 0xFFFFFF)
+            sphere(sx * .01f, -.012f, .025f, .0055f, .0055f, .004f, 5, 3, 0xFFFFFF)
+            pop()
+            sphere(sx * .122f, -.022f, .188f, .036f, .024f, .022f, 8, 4, 0xF5A3AE)
+        }
+        // Telinga berbentuk daun dengan lekuk lembut di bagian dalam
+        for (sx in floatArrayOf(-1f, 1f)) {
+            val earCol = if (sx < 0f) coat else spot
+            val innerCol = if (sx < 0f) variant.earInnerLeft else variant.earInnerRight
+            push(); translate(sx * .155f, .088f, .045f); rotZ(-sx * 68f); rotX(12f)
+            sphere(0f, .065f, 0f, .038f, .078f, .022f, 8, 5, earCol)
+            sphere(0f, .062f, .012f, .024f, .055f, .012f, 7, 4, innerCol)
+            pop()
+        }
+        // Tanduk gading melengkung dua ruas
+        for (sx in floatArrayOf(-1f, 1f)) {
+            push(); translate(sx * .092f, .145f, .065f); rotZ(-sx * 32f)
+            cyl(0f, 0f, 0f, .03f, .019f, .075f, 8, variant.hornBase)
+            translate(0f, .07f, 0f); rotZ(sx * 24f)
+            cyl(0f, 0f, 0f, .019f, 0f, .068f, 8, variant.hornTip)
+            pop()
+        }
+    }
+
+    fun leg(variant: CowVariant = CowVariant.HOLSTEIN) = MeshBuilder().apply {
+        val coat = variant.coat
+        val under = variant.under
+        val kneeHi = shade(coat, .96f)
+        val kneeLo = shade(under, .96f)
+        val shin = shade(coat, .97f)
+        val ankle = shade(under, .98f)
+        sphere(0f, .025f, 0f, .068f, .075f, .072f, 10, 6, coat, under)
+        cyl(0f, -.24f, 0f, .05f, .068f, .265f, 10, under, topColor = coat, cTop = coat)
+        sphere(0f, -.245f, .006f, .053f, .044f, .055f, 10, 5, kneeHi, kneeLo)
+        cyl(0f, -.405f, 0f, .047f, .051f, .165f, 10, shin, topColor = kneeHi)
+        sphere(0f, -.405f, -.004f, .049f, .032f, .052f, 8, 4, ankle, under)
+        sphere(0f, -.39f, -.048f, .015f, .014f, .016f, 6, 4, variant.hoofHi)
+        for (sx in floatArrayOf(-1f, 1f)) {
+            cyl(sx * .029f, -.48f, .01f, .029f, .024f, .074f, 8, variant.hoof, topColor = variant.hoofHi, cTop = variant.hoofHi)
+        }
+    }
+
+    fun tail(variant: CowVariant = CowVariant.HOLSTEIN) = MeshBuilder().apply {
+        val spotShade = shade(variant.spot, .85f)
+        cyl(0f, -.41f, 0f, .013f, .018f, .41f, 8, variant.coat, topColor = variant.under)
+        sphere(0f, -.45f, 0f, .046f, .082f, .046f, 9, 6, variant.spot, spotShade)
+        sphere(0f, -.51f, 0f, .024f, .032f, .024f, 7, 4, spotShade)
+    }
+}
+
+// ---------------------------------------------------------------- domba
+
+/** Domba berbulu wol tebal mengembang dengan wajah biskuit imut, pita merah, & lonceng kuningan. */
+object SheepModel {
+    const val LEG_Y = .34f
+    val legPos = arrayOf(-.13f to .21f, .13f to .21f, -.13f to -.22f, .13f to -.22f)
+    const val TAIL_Y = .62f
+    const val TAIL_Z = -.39f
+    const val HEAD_Y = .72f
+    const val HEAD_Z = .38f
+
+    fun body() = MeshBuilder().apply {
+        val woolHi = 0xFFFCF5
+        val woolBase = 0xF7F2E7
+        val woolShade = 0xE0D8C8
+        // Inti tubuh wol lembut
+        sphere(0f, .56f, 0f, .24f, .22f, .37f, 14, 9, woolBase, woolShade)
+        // Gumpalan wol mengembang di dada, punggung, samping, & pinggul
+        sphere(0f, .61f, .29f, .175f, .165f, .145f, 10, 6, woolHi, woolBase)
+        sphere(0f, .72f, .14f, .165f, .12f, .17f, 10, 6, woolHi, woolBase)
+        sphere(0f, .73f, -.05f, .175f, .125f, .18f, 10, 6, woolHi, woolBase)
+        sphere(0f, .69f, -.24f, .16f, .125f, .16f, 10, 6, woolHi, woolBase)
+        sphere(0f, .56f, -.34f, .17f, .16f, .13f, 10, 6, woolBase, woolShade)
+        for (sx in floatArrayOf(-1f, 1f)) {
+            sphere(sx * .11f, .58f, .25f, .12f, .125f, .12f, 9, 5, woolBase, woolShade)
+            sphere(sx * .2f, .58f, .14f, .135f, .145f, .16f, 10, 6, woolBase, woolShade)
+            sphere(sx * .22f, .57f, -.05f, .145f, .15f, .17f, 10, 6, woolBase, woolShade)
+            sphere(sx * .19f, .56f, -.23f, .13f, .135f, .15f, 9, 5, woolBase, woolShade)
+            sphere(sx * .13f, .68f, .04f, .12f, .11f, .14f, 8, 5, woolHi, woolBase)
+            sphere(sx * .12f, .67f, -.15f, .12f, .11f, .14f, 8, 5, woolHi, woolBase)
+        }
+        // Leher wol + pita merah & lonceng kuningan mungil
+        sphere(0f, .67f, .32f, .115f, .11f, .11f, 10, 6, woolBase, woolShade)
+        push(); translate(0f, .65f, .36f); rotX(35f)
+        cyl(0f, -.015f, 0f, .122f, .115f, .04f, 12, 0xD64B45, cap = false)
+        pop()
+        cyl(0f, .515f, .425f, .01f, .01f, .035f, 6, 0xD9A832)
+        cyl(0f, .468f, .43f, .036f, .022f, .054f, 10, 0xF0C748, topColor = 0xC99C2C)
+        sphere(0f, .462f, .43f, .015f, .015f, .015f, 6, 4, 0xB88620)
     }
 
     fun head() = MeshBuilder().apply {
-        val white = 0xF4F2EE
-        val under = 0xD3CEC6
-        val black = 0x2A2624
-        // Titik putar di leher (y = HEAD_Y = .94, z = HEAD_Z = .54)
-        sphere(0f, .02f, .09f, .175f, .172f, .205f, 14, 8, white, under)
-        sphere(.08f, .07f, .14f, .095f, .085f, .095f, 9, 5, black)
-        sphere(0f, .18f, .11f, .075f, .045f, .07f, 8, 4, 0xF6F3EC)
-        // Moncong lebar lembut, lubang hidung, & senyum
-        sphere(0f, -.075f, .27f, .14f, .102f, .1f, 12, 6, 0xF2B5BA, 0xDC959C)
-        sphere(-.055f, -.06f, .355f, .024f, .022f, .012f, 6, 3, 0x6A3A3A)
-        sphere(.055f, -.06f, .355f, .024f, .022f, .012f, 6, 3, 0x6A3A3A)
-        box(-.045f, -.135f, .33f, .045f, -.122f, .35f, 0x8A4549)
-        // Mata besar berkilau khas Harvest Moon
+        val woolHi = 0xFFFCF5
+        val woolBase = 0xF7F2E7
+        val face = 0xE8CFB4
+        val faceShade = 0xD2B394
+        // Titik putar di leher (y = HEAD_Y = .72, z = HEAD_Z = .38)
+        sphere(0f, .01f, .085f, .115f, .112f, .135f, 14, 9, face, faceShade)
+        for (sx in floatArrayOf(-1f, 1f)) sphere(sx * .052f, -.032f, .115f, .072f, .064f, .076f, 10, 6, face, faceShade)
+        // Mahkota wol tebal mengembang bak awan di atas kepala
+        sphere(0f, .115f, .055f, .115f, .072f, .115f, 10, 6, woolHi, woolBase)
+        sphere(-.062f, .095f, .065f, .068f, .056f, .075f, 8, 5, woolHi, woolBase)
+        sphere(.062f, .095f, .065f, .068f, .056f, .075f, 8, 5, woolHi, woolBase)
+        sphere(0f, .105f, .125f, .058f, .044f, .052f, 8, 4, woolHi, woolBase)
+        // Moncong lembut, hidung merah muda imut, & senyum ramah
+        sphere(0f, -.042f, .192f, .074f, .062f, .068f, 12, 6, 0xF2DCC5, 0xDCBE9F)
+        sphere(0f, -.025f, .254f, .025f, .018f, .014f, 8, 4, 0xE8909C, 0xCF7280)
+        sphere(-.022f, -.032f, .252f, .01f, .008f, .008f, 5, 3, 0x7D484D)
+        sphere(.022f, -.032f, .252f, .01f, .008f, .008f, 5, 3, 0x7D484D)
+        box(-.022f, -.068f, .242f, .022f, -.06f, .252f, 0x8A4E52)
+        // Sepasang mata besar berkilau ganda + bulu mata + rona pipi
         for (sx in floatArrayOf(-1f, 1f)) {
-            sphere(sx * .118f, .055f, .17f, .036f, .04f, .028f, 8, 4, 0xFAFAFA)
-            sphere(sx * .124f, .055f, .182f, .028f, .033f, .022f, 7, 4, 0x1A1412)
-            sphere(sx * .132f, .068f, .198f, .011f, .011f, .008f, 5, 3, 0xFFFFFF)
+            push(); translate(sx * .076f, .025f, .162f); rotZ(90f); rotX(sx * 28f); rotZ(-90f)
+            sphere(0f, 0f, 0f, .028f, .032f, .018f, 10, 6, 0xFAFAF8)
+            push(); translate(0f, .022f, .005f); rotZ(-sx * 10f)
+            box(-.024f, -.005f, -.01f, .024f, .006f, .012f, 0x2A1F1A)
+            pop()
+            sphere(sx * .002f, -.002f, .012f, .021f, .026f, .013f, 9, 5, 0x1C1410)
+            sphere(-sx * .006f, .008f, .021f, .008f, .009f, .005f, 6, 4, 0xFFFFFF)
+            sphere(sx * .008f, -.009f, .02f, .0045f, .0045f, .0035f, 5, 3, 0xFFFFFF)
+            pop()
+            sphere(sx * .082f, -.022f, .145f, .028f, .018f, .016f, 8, 4, 0xF4A3AE)
         }
-        // Telinga lebar dengan bagian dalam merah muda
-        sphere(-.215f, .08f, .04f, .095f, .038f, .054f, 8, 4, white, 0xE8B9BE)
-        sphere(.215f, .08f, .04f, .095f, .038f, .054f, 8, 4, black, 0xD89CA4)
-        // Tanduk gading melengkung dua ruas
+        // Telinga daun menjuntai berlekuk pink lembut
         for (sx in floatArrayOf(-1f, 1f)) {
-            push(); translate(sx * .095f, .14f, .06f); rotZ(-sx * 32f)
-            cyl(0f, 0f, 0f, .032f, .02f, .08f, 7, 0xE8DEC8)
-            translate(0f, .075f, 0f); rotZ(sx * 22f)
-            cyl(0f, 0f, 0f, .02f, 0f, .075f, 7, 0xF2EAD6)
+            push(); translate(sx * .112f, .045f, .035f); rotZ(-sx * 64f); rotX(10f)
+            sphere(0f, .055f, 0f, .032f, .066f, .018f, 8, 5, face, faceShade)
+            sphere(0f, .052f, .01f, .02f, .046f, .01f, 7, 4, 0xF2AEB8)
             pop()
         }
     }
 
     fun leg() = MeshBuilder().apply {
-        box(-.062f, -.34f, -.066f, .062f, .03f, .066f, 0xF2EFE9)
-        sphere(0f, -.35f, 0f, .06f, .045f, .065f, 8, 4, 0xE6E1D8)
-        box(-.066f, -.42f, -.07f, .066f, -.35f, .072f, 0xEBE6DD)
-        box(-.066f, -.48f, -.072f, -.006f, -.415f, .082f, 0x362A24, 0x4A3B33)
-        box(.006f, -.48f, -.072f, .066f, -.415f, .082f, 0x362A24, 0x4A3B33)
+        val woolBase = 0xF7F2E7
+        val woolShade = 0xE0D8C8
+        val face = 0xE8CFB4
+        val faceShade = 0xD2B394
+        sphere(0f, .015f, 0f, .058f, .065f, .062f, 9, 5, woolBase, woolShade)
+        cyl(0f, -.26f, 0f, .03f, .042f, .27f, 9, faceShade, topColor = face, cTop = face)
+        sphere(0f, -.17f, .004f, .036f, .032f, .038f, 8, 4, face, faceShade)
+        for (sx in floatArrayOf(-1f, 1f)) {
+            cyl(sx * .018f, -.34f, .008f, .02f, .017f, .056f, 8, 0x362A24, topColor = 0x4E3E35, cTop = 0x4E3E35)
+        }
     }
 
     fun tail() = MeshBuilder().apply {
-        box(-.016f, -.41f, -.016f, .016f, 0f, .016f, 0xF0EDE8)
-        sphere(0f, -.45f, 0f, .048f, .085f, .048f, 8, 5, 0x2A2624, 0x1E1A18)
+        val woolHi = 0xFFFCF5
+        val woolShade = 0xE0D8C8
+        sphere(0f, -.035f, -.025f, .062f, .068f, .058f, 9, 6, woolHi, woolShade)
+        sphere(0f, -.065f, -.045f, .038f, .04f, .038f, 7, 4, woolHi)
     }
 }
 
@@ -689,6 +913,19 @@ object GaddielModel {
 
 // ---------------------------------------------------------------- anjing
 
+enum class DogGender(
+    val fur: Int,
+    val furShade: Int,
+    val light: Int,
+    val dark: Int,
+    val earInner: Int,
+    val collar: Int,
+    val blush: Int
+) {
+    MALE(0xB57B42, 0x96612E, 0xF4E0BA, 0x6B4222, 0x966040, 0xC93B2B, 0xEA9A80),
+    FEMALE(0xD49B6A, 0xB87F50, 0xFBF2E4, 0x8C5534, 0xF0B2BD, 0xEC6090, 0xF4A0B2)
+}
+
 object DogModel {
     const val LEG_Y = .24f
     val legPos = arrayOf(-.072f to .155f, .072f to .155f, -.072f to -.155f, .072f to -.155f)
@@ -696,45 +933,98 @@ object DogModel {
     const val TAIL_Z = -.25f
     const val HEAD_Y = .46f
     const val HEAD_Z = .22f
-    private const val FUR = 0xA8743E
-    private const val LIGHT = 0xEAD1A8
-    private const val DARK = 0x6E4628
 
-    fun body() = MeshBuilder().apply {
-        sphere(0f, .36f, 0f, .135f, .132f, .265f, 12, 7, FUR, LIGHT)
-        sphere(0f, .34f, .15f, .112f, .112f, .115f, 10, 6, LIGHT)
-        box(-.088f, .398f, .17f, .088f, .44f, .235f, 0xC0392B)
-        sphere(0f, .395f, .24f, .022f, .022f, .016f, 6, 4, 0xE5C04A)
-    }
-
-    fun head() = MeshBuilder().apply {
-        // Titik putar di leher (y = HEAD_Y = .46, z = HEAD_Z = .22)
-        sphere(0f, .065f, .055f, .125f, .115f, .125f, 12, 7, FUR, shade(FUR, .88f))
-        sphere(0f, .025f, .165f, .068f, .056f, .078f, 9, 5, LIGHT)
-        sphere(0f, .055f, .236f, .028f, .022f, .022f, 7, 4, 0x1A1412)
-        push(); translate(0f, -.01f, .205f); rotX(32f)
-        sphere(0f, 0f, 0f, .022f, .009f, .032f, 6, 3, 0xEE7A88)
+    fun body(gender: DogGender = DogGender.MALE) = MeshBuilder().apply {
+        val fur = gender.fur
+        val light = gender.light
+        // Badan anak anjing membulat & dada berbulu empuk
+        sphere(0f, .36f, 0f, .142f, .135f, .255f, 14, 8, fur, light)
+        sphere(0f, .33f, .145f, .122f, .118f, .125f, 12, 6, light, shade(light, .94f))
+        sphere(0f, .365f, -.13f, .132f, .125f, .125f, 10, 6, fur, light)
+        // Kalung melingkar rapi di leher
+        push(); translate(0f, .415f, .185f); rotX(42f)
+        cyl(0f, -.02f, 0f, .118f, .105f, .044f, 14, gender.collar, cap = false)
         pop()
-        for (sx in floatArrayOf(-1f, 1f)) {
-            sphere(sx * .052f, .102f, .145f, .022f, .024f, .018f, 6, 4, 0x1A1412)
-            sphere(sx * .048f, .11f, .158f, .008f, .008f, .006f, 4, 3, 0xFFFFFF)
-            sphere(sx * .048f, .142f, .125f, .018f, .012f, .012f, 5, 3, LIGHT)
-            push(); translate(sx * .114f, .105f, .035f); rotZ(sx * 22f); rotX(10f)
-            sphere(0f, -.055f, 0f, .032f, .085f, .058f, 7, 4, DARK, shade(DARK, .82f))
-            pop()
+        if (gender == DogGender.FEMALE) {
+            // Pita kecil manis + liontin emas di dada cewek
+            sphere(0f, .378f, .276f, .02f, .02f, .015f, 7, 4, 0xF5D05A)
+            sphere(-.028f, .382f, .272f, .022f, .014f, .012f, 6, 4, 0xF48FB1)
+            sphere(.028f, .382f, .272f, .022f, .014f, .012f, 6, 4, 0xF48FB1)
+        } else {
+            // Syal bandana merah + lonceng emas di dada cowok
+            tri(-.055f, .405f, .262f, .055f, .405f, .262f, 0f, .305f, .278f, gender.collar)
+            sphere(0f, .382f, .278f, .022f, .022f, .018f, 8, 5, 0xF2C94C, 0xD49C24)
         }
     }
 
-    fun leg() = MeshBuilder().apply {
-        box(-.031f, -.215f, -.031f, .031f, .025f, .031f, FUR)
-        sphere(0f, -.225f, .012f, .038f, .028f, .046f, 7, 4, LIGHT, shade(LIGHT, .9f))
+    fun head(gender: DogGender = DogGender.MALE) = MeshBuilder().apply {
+        val fur = gender.fur
+        val furShade = gender.furShade
+        val light = gender.light
+        val dark = gender.dark
+        // Titik putar di leher (y = HEAD_Y = .46, z = HEAD_Z = .22): kepala bundar menggemaskan
+        sphere(0f, .078f, .052f, .142f, .132f, .136f, 14, 8, fur, furShade)
+        for (sx in floatArrayOf(-1f, 1f)) {
+            sphere(sx * .072f, .032f, .125f, .068f, .052f, .062f, 9, 5, light, shade(light, .94f))
+        }
+        // Moncong pendek bundar + hidung kancing mengilap + lidah ceria
+        sphere(0f, .032f, .168f, .066f, .052f, .066f, 10, 6, light, shade(light, .94f))
+        sphere(0f, .058f, .228f, .028f, .021f, .02f, 8, 5, 0x221814)
+        sphere(.008f, .066f, .244f, .008f, .006f, .005f, 5, 3, 0x706058)
+        box(-.022f, .006f, .21f, .022f, .014f, .224f, 0x5A2824)
+        push(); translate(0f, -.004f, .212f); rotX(36f)
+        sphere(0f, 0f, 0f, .021f, .008f, .03f, 7, 3, 0xF48294)
+        pop()
+        for (sx in floatArrayOf(-1f, 1f)) {
+            // Mata besar berbinar ganda + alis bulat + rona pipi
+            sphere(sx * .058f, .104f, .156f, .027f, .031f, .022f, 8, 5, 0x1A1310)
+            sphere(sx * .052f, .115f, .172f, .011f, .012f, .007f, 5, 3, 0xFFFFFF)
+            sphere(sx * .064f, .094f, .173f, .005f, .005f, .004f, 4, 3, 0xFFFFFF)
+            sphere(sx * .052f, .148f, .14f, .021f, .013f, .012f, 6, 3, light)
+            sphere(sx * .096f, .064f, .136f, .022f, .014f, .012f, 6, 3, gender.blush)
+            if (gender == DogGender.FEMALE) {
+                push(); translate(sx * .082f, .118f, .16f); rotZ(-sx * 28f)
+                box(-.014f, -.003f, -.004f, .014f, .003f, .004f, 0x1A1310)
+                pop()
+            }
+            // Telinga lembut terkulai dengan bantalan dalam
+            push(); translate(sx * .122f, .118f, .035f); rotZ(sx * 28f); rotX(10f)
+            sphere(0f, -.056f, 0f, .034f, .082f, .058f, 8, 5, dark, shade(dark, .84f))
+            sphere(-sx * .012f, -.056f, .012f, .02f, .06f, .038f, 7, 4, gender.earInner)
+            pop()
+        }
+        if (gender == DogGender.FEMALE) {
+            // Pita merah muda manis di sebelah telinga cewek
+            push(); translate(.086f, .182f, .058f); rotZ(-24f); rotX(14f)
+            sphere(0f, 0f, 0f, .018f, .016f, .016f, 6, 4, 0xE91E63)
+            sphere(-.028f, .005f, 0f, .024f, .018f, .014f, 6, 4, 0xF46292, 0xD81B60)
+            sphere(.028f, .005f, 0f, .024f, .018f, .014f, 6, 4, 0xF46292, 0xD81B60)
+            pop()
+        } else {
+            // Jambul bulu ceria di ubun-ubun cowok
+            sphere(0f, .205f, .068f, .028f, .022f, .032f, 6, 4, fur, furShade)
+            sphere(-.016f, .2f, .082f, .018f, .016f, .022f, 5, 3, light)
+        }
     }
 
-    fun tail() = MeshBuilder().apply {
-        push(); rotX(-36f)
-        cyl(0f, 0f, 0f, .022f, .032f, .16f, 6, FUR)
-        translate(0f, .15f, 0f); rotX(22f)
-        sphere(0f, .04f, 0f, .032f, .055f, .032f, 6, 4, LIGHT)
+    fun leg(gender: DogGender = DogGender.MALE) = MeshBuilder().apply {
+        val fur = gender.fur
+        val furShade = gender.furShade
+        val light = gender.light
+        sphere(0f, .005f, 0f, .038f, .04f, .038f, 8, 5, fur, furShade)
+        cyl(0f, -.205f, 0f, .028f, .036f, .215f, 8, furShade, topColor = fur)
+        sphere(0f, -.216f, .012f, .04f, .024f, .048f, 8, 5, light, shade(light, .92f))
+        sphere(-.014f, -.224f, .046f, .014f, .013f, .016f, 5, 3, light)
+        sphere(.014f, -.224f, .046f, .014f, .013f, .016f, 5, 3, light)
+    }
+
+    fun tail(gender: DogGender = DogGender.MALE) = MeshBuilder().apply {
+        val fur = gender.fur
+        val light = gender.light
+        push(); rotX(-34f)
+        cyl(0f, 0f, 0f, .024f, .036f, .145f, 8, fur, topColor = light)
+        translate(0f, .135f, 0f); rotX(24f)
+        sphere(0f, .045f, 0f, .038f, .062f, .038f, 8, 5, light, shade(light, .92f))
         pop()
     }
 }

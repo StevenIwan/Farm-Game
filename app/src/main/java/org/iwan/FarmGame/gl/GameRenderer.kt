@@ -64,19 +64,41 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
     private lateinit var bobber: Mesh
     private lateinit var saddle: Mesh
     private lateinit var fisherBody: Mesh
+    private lateinit var fisherHead: Mesh
     private lateinit var fisherArm: Mesh
     private lateinit var merchantBody: Mesh
+    private lateinit var merchantHead: Mesh
     private lateinit var merchantArm: Mesh
-    private lateinit var cowBody: Mesh
-    private lateinit var cowLeg: Mesh
-    private lateinit var cowTail: Mesh
-    private lateinit var horseBody: Mesh
-    private lateinit var horseLeg: Mesh
-    private lateinit var horseTail: Mesh
-    private lateinit var dogBody: Mesh
-    private lateinit var dogLeg: Mesh
-    private lateinit var dogTail: Mesh
+    private class CowMeshes(v: CowVariant) {
+        val body = Mesh(CowModel.body(v))
+        val head = Mesh(CowModel.head(v))
+        val leg = Mesh(CowModel.leg(v))
+        val tail = Mesh(CowModel.tail(v))
+    }
+    private lateinit var cowMeshes: Array<CowMeshes>
+    var cowVariant = CowVariant.HOLSTEIN
+    private lateinit var sheepBody: Mesh
+    private lateinit var sheepHead: Mesh
+    private lateinit var sheepLeg: Mesh
+    private lateinit var sheepTail: Mesh
+    private class HorseMeshes(v: HorseVariant) {
+        val body = Mesh(HorseModel.body(v))
+        val head = Mesh(HorseModel.head(v))
+        val leg = Mesh(HorseModel.leg(v))
+        val tail = Mesh(HorseModel.tail(v))
+    }
+    private lateinit var horseMeshes: Array<HorseMeshes>
+    var horseVariant = HorseVariant.BROWN
+    private class DogMeshes(g: DogGender) {
+        val body = Mesh(DogModel.body(g))
+        val head = Mesh(DogModel.head(g))
+        val leg = Mesh(DogModel.leg(g))
+        val tail = Mesh(DogModel.tail(g))
+    }
+    private lateinit var dogMeshes: Array<DogMeshes>
+    var dogGender = DogGender.MALE
     private lateinit var rumiBody: Mesh
+    private lateinit var rumiHead: Mesh
     private lateinit var rumiArm: Mesh
     private lateinit var gLeg: Mesh
     private lateinit var gTorso: Mesh
@@ -147,7 +169,8 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
     private val rodTip = FloatArray(4)
     private val fisherTip = FloatArray(4)
     private var fisherLine = false
-    private var fisherBobX = 0f; private var fisherBobZ = 0f
+    private var fisherBobX = 0f; private var fisherBobY = -.05f; private var fisherBobZ = 0f
+    private var fisherBite = 0f
 
     /** Pemilik rumah yang sedang dikunjungi, kalau dia ada di rumah. */
     private val ownerSnap = ActorSnap()
@@ -185,12 +208,13 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
         tHoe = Mesh(Farmer.hoe()); tCan = Mesh(Farmer.can()); tSeed = Mesh(Farmer.seedBag()); tHay = Mesh(Farmer.hay())
         tPick = Mesh(Farmer.pickaxe())
         tRod = Mesh(Farmer.rod()); fishMesh = Mesh(fishModel()); bobber = Mesh(bobberModel()); saddle = Mesh(saddleModel())
-        fisherBody = Mesh(FisherModel.body()); fisherArm = Mesh(FisherModel.arm())
-        merchantBody = Mesh(MerchantModel.body()); merchantArm = Mesh(MerchantModel.arm())
-        cowBody = Mesh(CowModel.body()); cowLeg = Mesh(CowModel.leg()); cowTail = Mesh(CowModel.tail())
-        horseBody = Mesh(HorseModel.body()); horseLeg = Mesh(HorseModel.leg()); horseTail = Mesh(HorseModel.tail())
-        dogBody = Mesh(DogModel.body()); dogLeg = Mesh(DogModel.leg()); dogTail = Mesh(DogModel.tail())
-        rumiBody = Mesh(VillagerModel.body()); rumiArm = Mesh(VillagerModel.arm())
+        fisherBody = Mesh(FisherModel.body()); fisherHead = Mesh(FisherModel.head()); fisherArm = Mesh(FisherModel.arm())
+        merchantBody = Mesh(MerchantModel.body()); merchantHead = Mesh(MerchantModel.head()); merchantArm = Mesh(MerchantModel.arm())
+        cowMeshes = Array(CowVariant.values().size) { CowMeshes(CowVariant.values()[it]) }
+        sheepBody = Mesh(SheepModel.body()); sheepHead = Mesh(SheepModel.head()); sheepLeg = Mesh(SheepModel.leg()); sheepTail = Mesh(SheepModel.tail())
+        horseMeshes = Array(HorseVariant.values().size) { HorseMeshes(HorseVariant.values()[it]) }
+        dogMeshes = Array(DogGender.values().size) { DogMeshes(DogGender.values()[it]) }
+        rumiBody = Mesh(VillagerModel.body()); rumiHead = Mesh(VillagerModel.head()); rumiArm = Mesh(VillagerModel.arm())
         gLeg = Mesh(GaddielModel.leg()); gTorso = Mesh(GaddielModel.torso()); gArm = Mesh(GaddielModel.arm()); gHead = Mesh(GaddielModel.head())
         milk = Mesh(milkMarker()); alert = Mesh(alertMarker()); frame = Mesh(tileFrame()); shadow = Mesh(blobShadow())
         droplet = Mesh(MeshBuilder().apply { alpha = .85f; sphere(0f, 0f, 0f, 1f, 1f, 1f, 6, 4, 0xEAF7FF, 0xBFE3F5) })
@@ -338,6 +362,8 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
         drawHorse()
         drawDog()
         fisherLine = false
+        fisherBite = 0f
+        fisherBobY = -.05f
         for (i in npcSnaps.indices) {
             val n = npcSnaps[i]
             if (!n.visible) continue
@@ -503,12 +529,35 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
         if (lying) Matrix.rotateM(base, 0, -90f, 1f, 0f, 0f)
     }
 
+    /** Memutar [base] pada titik pivot (0, py, 0) agar torso, kepala, dan lengan bergerak serempak. */
+    private fun rotateBaseAt(py: Float, rx: Float = 0f, ry: Float = 0f, rz: Float = 0f) {
+        if (rx == 0f && ry == 0f && rz == 0f) return
+        Matrix.translateM(base, 0, 0f, py, 0f)
+        if (ry != 0f) Matrix.rotateM(base, 0, ry, 0f, 1f, 0f)
+        if (rx != 0f) Matrix.rotateM(base, 0, rx, 1f, 0f, 0f)
+        if (rz != 0f) Matrix.rotateM(base, 0, rz, 0f, 0f, 1f)
+        Matrix.translateM(base, 0, 0f, -py, 0f)
+    }
+
     /** Menggambar bagian di titik putar (px,py,pz). Matriks [part] tetap tersimpan untuk bagian anak. */
-    private fun drawPart(mesh: Mesh, px: Float, py: Float, pz: Float, rx: Float = 0f, rz: Float = 0f) {
+    private fun drawPart(
+        mesh: Mesh,
+        px: Float,
+        py: Float,
+        pz: Float,
+        rx: Float = 0f,
+        rz: Float = 0f,
+        ry: Float = 0f,
+        sx: Float = 1f,
+        sy: Float = 1f,
+        sz: Float = 1f
+    ) {
         System.arraycopy(base, 0, part, 0, 16)
         Matrix.translateM(part, 0, px, py, pz)
+        if (ry != 0f) Matrix.rotateM(part, 0, ry, 0f, 1f, 0f)
         if (rx != 0f) Matrix.rotateM(part, 0, rx, 1f, 0f, 0f)
         if (rz != 0f) Matrix.rotateM(part, 0, rz, 0f, 0f, 1f)
+        if (sx != 1f || sy != 1f || sz != 1f) Matrix.scaleM(part, 0, sx, sy, sz)
         draw(mesh, part)
     }
 
@@ -517,26 +566,106 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
         val fishing = sFish != FishPhase.NONE
         val walk = if (sPmoving) sin(sPwalk * 5.6f) else 0f
         val swing = walk * 38f
-        val bob = if (sPmoving) abs(walk) * .045f else sin(time * 2.2f) * .006f
-        beginActor(sPx, bob, sPz, sPyaw)
-        drawPart(fLeg, -Farmer.HIP_X, Farmer.HIP_Y, 0f, swing)
-        drawPart(fLeg, Farmer.HIP_X, Farmer.HIP_Y, 0f, -swing)
-        drawPart(fTorso, 0f, 0f, 0f)
-        drawPart(fHead, 0f, 0f, 0f)
-        drawPart(fArm, -Farmer.SHOULDER_X, Farmer.SHOULDER_Y, 0f, if (fishing) -60f else -swing * .8f, -5f)
+        val bob = if (sPmoving) abs(walk) * .042f else 0f
+        val breath = if (!sPmoving && !fishing && sAct <= 0f) sin(time * 2.2f) * .006f else 0f
 
-        var armAngle = swing * .8f
+        beginActor(sPx, bob, sPz, sPyaw)
+
+        // Kaki tetap menapak sesuai langkah
+        val leftLegRx = if (sAct > 0f && !sPmoving) -10f * sin((1f - sAct) * PI.toFloat()) else swing
+        val rightLegRx = if (sAct > 0f && !sPmoving) 10f * sin((1f - sAct) * PI.toFloat()) else -swing
+        drawPart(fLeg, -Farmer.HIP_X, Farmer.HIP_Y, 0f, leftLegRx)
+        drawPart(fLeg, Farmer.HIP_X, Farmer.HIP_Y, 0f, rightLegRx)
+
+        // Hitung gerak tubuh atas, kepala, & lengan sesuai kondisi (memancing / aksi alat / jalan / diam)
+        var torsoRx = if (sPmoving) 5.5f else 0f
+        var torsoRy = if (sPmoving) -walk * 7.5f else 0f
+        var torsoRz = 0f
+        var headRx = if (sPmoving) -2.5f + abs(walk) * 2.5f else sin(time * 1.4f) * 2.8f
+        var headRy = if (sPmoving) walk * 4.5f else sin(time * .7f) * 6.5f
+        var leftArmRx = if (sPmoving) -swing * .8f else sin(time * 2.2f) * 2.5f
+        var leftArmRz = -5f
+        var armAngle = if (sPmoving) swing * .8f else -sin(time * 2.2f) * 2.5f
+        var rightArmRz = 5f
+
         if (fishing) {
-            armAngle = when (sFish) {
-                FishPhase.CATCH -> -165f
-                FishPhase.BITE -> -108f + sin(time * 32f) * 7f
-                else -> -100f + sin(time * 1.4f) * 2f
+            leftArmRx = if (sFish == FishPhase.CATCH) -75f else -60f + sin(time * 1.4f + .5f) * 2.5f
+            when (sFish) {
+                FishPhase.CATCH -> {
+                    armAngle = -165f
+                    torsoRx = -10f
+                    headRx = -8f
+                    headRy = 0f
+                }
+                FishPhase.BITE -> {
+                    armAngle = -108f + sin(time * 32f) * 7f
+                    torsoRx = 7f + sin(time * 26f) * 2f
+                    headRx = 10f
+                }
+                else -> {
+                    armAngle = -100f + sin(time * 1.4f) * 2f
+                    torsoRx = 4f
+                    headRx = 8f + sin(time * 1.1f) * 2f
+                    headRy = sin(time * .5f) * 4f
+                }
             }
         } else if (sAct > 0f) {
             val ph = 1f - sAct
-            armAngle = if (ph < .4f) -150f * (ph / .4f) else -150f + 130f * ((ph - .4f) / .6f)
+            val pulse = sin(ph * PI.toFloat())
+            when (sTool) {
+                Tool.HOE, Tool.PICKAXE -> {
+                    if (ph < .35f) {
+                        val k = ph / .35f
+                        armAngle = -155f * k
+                        torsoRx = -10f * k
+                        torsoRy = -14f * k
+                        headRx = -6f * k
+                        leftArmRx = 18f * k
+                    } else {
+                        val k = (ph - .35f) / .65f
+                        armAngle = -155f + 140f * k
+                        torsoRx = -10f + 26f * sin(k * PI.toFloat())
+                        torsoRy = -14f + 26f * k
+                        headRx = 12f * sin(k * PI.toFloat())
+                        leftArmRx = 18f - 28f * k
+                    }
+                }
+                Tool.CAN -> {
+                    armAngle = -72f - pulse * 26f
+                    rightArmRz = 14f
+                    torsoRx = 9f * pulse
+                    headRx = 12f * pulse
+                    leftArmRx = 10f * pulse
+                }
+                Tool.SEEDS -> {
+                    armAngle = -45f - pulse * 65f
+                    rightArmRz = 12f * pulse
+                    torsoRx = 6f * pulse
+                    torsoRy = pulse * 14f
+                    headRx = 8f * pulse
+                }
+                Tool.FODDER -> {
+                    armAngle = -95f + pulse * 45f
+                    torsoRx = 10f * pulse
+                    headRx = 6f * pulse
+                }
+                else -> {
+                    armAngle = if (ph < .4f) -150f * (ph / .4f) else -150f + 130f * ((ph - .4f) / .6f)
+                    torsoRx = 12f * pulse
+                    torsoRy = -10f + 20f * ph
+                    leftArmRx = 16f * pulse
+                }
+            }
         }
-        drawPart(fArm, Farmer.SHOULDER_X, Farmer.SHOULDER_Y, 0f, armAngle, 5f)
+
+        if (breath != 0f) Matrix.translateM(base, 0, 0f, breath, 0f)
+        rotateBaseAt(Farmer.HIP_Y, torsoRx, torsoRy, torsoRz)
+
+        drawPart(fTorso, 0f, 0f, 0f)
+        drawPart(fHead, 0f, Farmer.HEAD_Y, 0f, headRx, 0f, headRy)
+        drawPart(fArm, -Farmer.SHOULDER_X, Farmer.SHOULDER_Y, 0f, leftArmRx, leftArmRz)
+        drawPart(fArm, Farmer.SHOULDER_X, Farmer.SHOULDER_Y, 0f, armAngle, rightArmRz)
+
         val tool = when {
             fishing -> tRod
             sAct <= 0f -> null
@@ -561,42 +690,148 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
     private fun drawRider() {
         val gait = sPwalk * 3.4f
         val legs = if (sPmoving) sin(gait) * 34f else 0f
-        val bob = if (sPmoving) abs(sin(gait)) * .07f else 0f
+        val bob = if (sPmoving) abs(sin(gait)) * .07f else sin(time * 2.1f) * .006f
+        val bodyPitch = if (sPmoving) sin(gait) * 3.8f else 0f
+
+        val hm = horseMeshes[horseVariant.ordinal]
         beginActor(sPx, bob, sPz, sPyaw)
-        drawPart(horseBody, 0f, 0f, 0f)
         for ((i, lp) in HorseModel.legPos.withIndex()) {
             val sgn = if (i == 0 || i == 3) 1f else -1f
-            drawPart(horseLeg, lp.first, HorseModel.LEG_Y, lp.second, legs * sgn)
+            drawPart(hm.leg, lp.first, HorseModel.LEG_Y, lp.second, legs * sgn)
         }
-        drawPart(horseTail, 0f, HorseModel.TAIL_Y, HorseModel.TAIL_Z, -10f - bob * 120f, sin(time * 3f) * 12f)
+
+        rotateBaseAt(HorseModel.LEG_Y, bodyPitch, 0f, 0f)
+        drawPart(hm.body, 0f, 0f, 0f)
+        val horseHeadRx = if (sPmoving) sin(gait - .5f) * 8f else sin(time * 1.6f) * 4f
+        val horseHeadRy = if (sPmoving) 0f else sin(time * .7f) * 7f
+        drawPart(hm.head, 0f, HorseModel.HEAD_Y, HorseModel.HEAD_Z, horseHeadRx, 0f, horseHeadRy)
+        drawPart(hm.tail, 0f, HorseModel.TAIL_Y, HorseModel.TAIL_Z, 8f + bob * 120f, sin(time * 3f) * 12f)
         drawPart(saddle, 0f, 0f, 0f)
+
         val seat = .92f
         val jolt = if (sPmoving) abs(sin(gait + .6f)) * .04f else 0f
         drawPart(fLeg, -Farmer.HIP_X - .03f, Farmer.HIP_Y + seat + jolt, -.05f, -55f, -32f)
         drawPart(fLeg, Farmer.HIP_X + .03f, Farmer.HIP_Y + seat + jolt, -.05f, -55f, 32f)
-        drawPart(fTorso, 0f, seat + jolt, -.05f)
-        drawPart(fHead, 0f, seat + jolt, -.05f)
-        drawPart(fArm, -Farmer.SHOULDER_X, Farmer.SHOULDER_Y + seat + jolt, -.05f, -48f, -4f)
-        drawPart(fArm, Farmer.SHOULDER_X, Farmer.SHOULDER_Y + seat + jolt, -.05f, -48f, 4f)
+
+        val riderLean = if (sPmoving) 11f + sin(gait + .5f) * 4f else 4f
+        Matrix.translateM(base, 0, 0f, seat + jolt, -.05f)
+        rotateBaseAt(Farmer.HIP_Y, riderLean, 0f, 0f)
+        drawPart(fTorso, 0f, 0f, 0f)
+        drawPart(fHead, 0f, Farmer.HEAD_Y, 0f, -riderLean * .55f, 0f, if (sPmoving) 0f else sin(time * .9f) * 6f)
+        val reinRx = if (sPmoving) -48f - sin(gait) * 4f else -48f
+        drawPart(fArm, -Farmer.SHOULDER_X, Farmer.SHOULDER_Y, 0f, reinRx, -4f)
+        drawPart(fArm, Farmer.SHOULDER_X, Farmer.SHOULDER_Y, 0f, reinRx, 4f)
     }
 
-    /** Pak Darmo duduk tenang memegang joran ke arah danau. */
+    /** Pak Darmo memancing di tepi danau dengan siklus menunggu, tarikan ikan, gulung senar, & lempar ulang. */
     private fun drawFisher(n: ActorSnap) {
         n.shownYaw = approachAngle(n.shownYaw, n.yaw, .08f)
-        beginActor(n.x, 0f, n.z, n.shownYaw)
-        drawPart(fisherBody, 0f, sin(time * 1.3f) * .004f, 0f)
-        drawPart(fisherArm, -FisherModel.SHOULDER_X, FisherModel.SHOULDER_Y, 0f, -55f, -6f)
-        drawPart(fisherArm, FisherModel.SHOULDER_X, FisherModel.SHOULDER_Y, 0f, -96f + sin(time * .9f) * 3f, 6f)
+        val idle = -PI.toFloat() / 2f
+        val facingWater = abs(n.shownYaw - idle) < .3f
+        val fishing = !n.moving && facingWater && sSeason != Season.WINTER
+
+        val walk = if (n.moving) sin(n.walk * 5.6f) else 0f
+        val bob = if (n.moving) abs(walk) * .026f else 0f
+        val breath = if (!n.moving) sin(time * 1.3f) * .005f else 0f
+
+        var torsoRx = if (n.moving) 4f else 2f
+        var torsoRz = if (n.moving) walk * 2.5f else 0f
+        var headRx = if (n.moving) abs(walk) * 2.5f else 4f + sin(time * 1.1f) * 2.2f
+        var headRy = if (n.moving) walk * 4f else sin(time * .5f) * 4.5f
+        var leftArmRx = if (n.moving) walk * 24f else -14f + sin(time * 1.3f) * 2.2f
+        var leftArmRy = 0f
+        var leftArmRz = if (n.moving) -5f else -5f
+        var rightArmRx = if (n.moving) -114f + walk * 4f else -114f + sin(time * 1.1f) * 2f
+        var rightArmRz = -6f
+
+        if (fishing) {
+            // Siklus 8 detik: menunggu -> pelampung disambar -> tarik & gulung senar -> lempar ulang
+            val c = time % 8f
+            val baseRight = -78f
+            val baseLeft = -58f
+            leftArmRy = 9f
+            leftArmRz = 21f
+            rightArmRz = -8f
+            headRx = 6f + sin(time * 1.0f) * 2f
+
+            var pullDist = 2.1f
+            if (c < 4.6f) {
+                rightArmRx = baseRight + sin(time * 1.1f) * 2f
+                leftArmRx = baseLeft + sin(time * 1.3f + .4f) * 1.8f
+                fisherBobY = -.05f + sin(time * 2.4f) * .014f
+                fisherBite = 0f
+            } else if (c < 5.2f) {
+                // Ikan mulai menyambar: pelampung bergetar & tenggelam sedikit
+                val u = (c - 4.6f) / .6f
+                val env = sin(u * PI.toFloat())
+                val dip = sin(u * PI.toFloat() * .5f)
+                rightArmRx = baseRight + sin(time * 28f) * (2.5f * env)
+                leftArmRx = baseLeft
+                torsoRx = 2f + 3f * env
+                headRx = 6f + 5f * env
+                fisherBobY = -.05f - .06f * dip + sin(time * 34f) * (.02f * env)
+                fisherBite = .85f * dip
+            } else if (c < 6.7f) {
+                // Tarik joran ke atas & gulung senar dengan tangan kiri
+                val u = (c - 5.2f) / 1.5f
+                val pull = sin(u * PI.toFloat())
+                rightArmRx = baseRight - 36f * pull + sin(time * 22f) * (3.5f * pull)
+                rightArmRz = -8f - 4f * pull
+                leftArmRx = baseLeft - 18f * pull + cos(time * 14f) * (12f * pull)
+                leftArmRz = 21f + sin(time * 14f) * (6f * pull)
+                torsoRx = 2f - 10f * pull + sin(time * 16f) * (1.2f * pull)
+                headRx = 6f - 6f * pull
+                headRy = 0f
+                pullDist = 2.1f - .38f * pull
+                fisherBobY = -.11f + .06f * u + abs(sin(time * 22f)) * (.025f * pull)
+                fisherBite = .95f * pull + .15f
+            } else if (c < 7.5f) {
+                // Ayun lempar ulang (wind-up -> cast forward -> settle)
+                val u = (c - 6.7f) / .8f
+                if (u < .4f) {
+                    val k = sin((u / .4f) * PI.toFloat() * .5f)
+                    rightArmRx = baseRight - 46f * k
+                    leftArmRx = baseLeft - 14f * k
+                    leftArmRz = 21f - 8f * k
+                    torsoRx = 2f - 7f * k
+                    headRx = 6f - 7f * k
+                    fisherBobY = -.05f + .55f * k
+                    pullDist = 2.1f - .9f * k
+                } else {
+                    val k = (u - .4f) / .6f
+                    val settle = cos(k * PI.toFloat() * .5f)
+                    val whip = sin(k * PI.toFloat())
+                    rightArmRx = baseRight - 46f * settle + 14f * whip
+                    leftArmRx = baseLeft - 14f * settle
+                    leftArmRz = 21f - 8f * settle
+                    torsoRx = 2f - 7f * settle + 7f * whip
+                    headRx = 6f - 7f * settle + 4f * whip
+                    fisherBobY = -.05f + .55f * settle + .35f * whip
+                    pullDist = 1.2f + .9f * sin(k * PI.toFloat() * .5f)
+                }
+                fisherBite = if (u > .82f) .45f * (1f - (u - .82f) / .18f) else 0f
+            } else {
+                rightArmRx = baseRight + sin(time * 1.1f) * 2f
+                leftArmRx = baseLeft + sin(time * 1.3f + .4f) * 1.8f
+                fisherBobY = -.05f + sin(time * 2.4f) * .014f
+                fisherBite = 0f
+            }
+
+            fisherLine = true
+            fisherBobX = n.x + sin(n.shownYaw) * pullDist
+            fisherBobZ = n.z + cos(n.shownYaw) * pullDist
+        }
+
+        beginActor(n.x, bob, n.z, n.shownYaw)
+        if (breath != 0f) Matrix.translateM(base, 0, 0f, breath, 0f)
+        rotateBaseAt(0f, torsoRx, 0f, torsoRz)
+        drawPart(fisherBody, 0f, 0f, 0f)
+        drawPart(fisherHead, 0f, FisherModel.HEAD_Y, 0f, headRx, 0f, headRy)
+        drawPart(fisherArm, -FisherModel.SHOULDER_X, FisherModel.SHOULDER_Y, 0f, leftArmRx, leftArmRz, leftArmRy)
+        drawPart(fisherArm, FisherModel.SHOULDER_X, FisherModel.SHOULDER_Y, 0f, rightArmRx, rightArmRz)
         Matrix.translateM(part, 0, 0f, FisherModel.HAND_Y, 0f)
         draw(tRod, part)
         Matrix.multiplyMV(fisherTip, 0, part, 0, Farmer.ROD_TIP, 0)
-        // Senar hanya saat dia menghadap air (bukan sedang menoleh ke pemain).
-        val idle = -PI.toFloat() / 2f
-        if (abs(n.shownYaw - idle) < .3f) {
-            fisherLine = true
-            fisherBobX = n.x + sin(n.shownYaw) * 2.1f
-            fisherBobZ = n.z + cos(n.shownYaw) * 2.1f
-        }
     }
 
     /** Pelampung, ikan yang diangkat, dan pelampung Pak Darmo (benda padat). */
@@ -620,7 +855,7 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
         }
         if (fisherLine && sSeason != Season.WINTER) {
             Matrix.setIdentityM(model, 0)
-            Matrix.translateM(model, 0, fisherBobX, -.05f + sin(time * 2.4f + 1f) * .015f, fisherBobZ)
+            Matrix.translateM(model, 0, fisherBobX, fisherBobY, fisherBobZ)
             draw(bobber, model)
         }
     }
@@ -635,7 +870,15 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
             stringLine(rodTip[0], rodTip[1], rodTip[2], sBobX, by, sBobZ, if (sFish == FishPhase.BITE) .05f else .35f)
         }
         if (fisherLine && sSeason != Season.WINTER) {
-            stringLine(fisherTip[0], fisherTip[1], fisherTip[2], fisherBobX, .02f, fisherBobZ, .4f)
+            val sag = .36f * (1f - fisherBite.coerceIn(0f, 1f) * .8f)
+            stringLine(fisherTip[0], fisherTip[1], fisherTip[2], fisherBobX, fisherBobY + .07f, fisherBobZ, sag)
+            if (fisherBite > .15f) {
+                for (k in 0 until 2) {
+                    val ph = (time * 2f + k * .5f) % 1f
+                    tint(1f, 1f, 1f, .52f * fisherBite.coerceAtMost(1f) * (1f - ph) * lt)
+                    ringAt(fisherBobX, -.05f, fisherBobZ, .09f + ph * .4f)
+                }
+            }
         }
         // Riak di sekitar pelampung saat ikan menyambar.
         if (sFish == FishPhase.BITE) {
@@ -692,13 +935,20 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
         val c = cowSnap
         c.shownYaw = approachAngle(c.shownYaw, c.yaw, .06f)
         val walk = if (c.moving) sin(c.walk * 7f) * 24f else 0f
-        beginActor(c.x, 0f, c.z, c.shownYaw)
-        drawPart(cowBody, 0f, 0f, 0f)
+        val bob = if (c.moving) abs(sin(c.walk * 7f)) * .026f else 0f
+        val breath = if (c.moving) 0f else sin(time * 2f) * .005f
+        val cm = cowMeshes[cowVariant.ordinal]
+        beginActor(c.x, bob, c.z, c.shownYaw)
         for ((i, lp) in CowModel.legPos.withIndex()) {
             val sgn = if (i == 0 || i == 3) 1f else -1f
-            drawPart(cowLeg, lp.first, CowModel.LEG_Y, lp.second, walk * sgn)
+            drawPart(cm.leg, lp.first, CowModel.LEG_Y, lp.second, walk * sgn)
         }
-        drawPart(cowTail, 0f, CowModel.TAIL_Y, CowModel.TAIL_Z, -12f, sin(time * 2.6f) * 22f)
+        drawPart(cm.body, 0f, breath, 0f)
+        val graze = if (c.moving) 0f else max(0f, sin(time * .55f))
+        val headRx = if (c.moving) sin(c.walk * 7f) * 5f else graze * 25f + sin(time * 4.5f) * (if (graze > .2f) 4f else 1.5f)
+        val headRy = if (c.moving) 0f else sin(time * .4f) * 8f
+        drawPart(cm.head, 0f, CowModel.HEAD_Y + breath, CowModel.HEAD_Z, headRx, 0f, headRy)
+        drawPart(cm.tail, 0f, CowModel.TAIL_Y + breath, CowModel.TAIL_Z, -12f - abs(sin(time * 2.6f)) * 7f, sin(time * 2.6f) * 22f)
         val marker = when {
             sCowMilk -> milk
             sCowHungry -> alert
@@ -712,6 +962,25 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
         }
     }
 
+    /** Helper siap pakai untuk menggambar Domba di koordinat (x, z) dengan arah [yaw]. */
+    fun drawSheep(x: Float, z: Float, yaw: Float, moving: Boolean = false, walk: Float = 0f) {
+        val legSwing = if (moving) sin(walk * 8f) * 26f else 0f
+        val bob = if (moving) abs(sin(walk * 8f)) * .036f else 0f
+        val breath = if (moving) 0f else sin(time * 2.4f) * .005f
+        beginActor(x, bob, z, yaw)
+        for ((i, lp) in SheepModel.legPos.withIndex()) {
+            val sgn = if (i == 0 || i == 3) 1f else -1f
+            drawPart(sheepLeg, lp.first, SheepModel.LEG_Y, lp.second, legSwing * sgn)
+        }
+        drawPart(sheepBody, 0f, breath, 0f)
+        val graze = if (moving) 0f else max(0f, sin(time * .75f))
+        val headRx = if (moving) sin(walk * 8f) * 5f else graze * 22f + sin(time * 4.8f) * (if (graze > .2f) 3.5f else 1.5f)
+        val headRy = if (moving) 0f else sin(time * .6f) * 8f
+        val headRz = if (moving) 0f else sin(time * 1.4f) * 3f
+        drawPart(sheepHead, 0f, SheepModel.HEAD_Y + breath, SheepModel.HEAD_Z, headRx, headRz, headRy)
+        drawPart(sheepTail, 0f, SheepModel.TAIL_Y + breath, SheepModel.TAIL_Z, 5f + abs(sin(time * 4.2f)) * 5f, sin(time * 4.2f) * 14f)
+    }
+
     private fun drawHorse() {
         // Saat ditunggangi, kuda digambar bersama petani di drawRider().
         if (sRiding) return
@@ -719,65 +988,120 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
         h.shownYaw = approachAngle(h.shownYaw, h.yaw, .07f)
         val walk = if (h.moving) sin(h.walk * 6f) * 28f else 0f
         val bob = if (h.moving) abs(sin(h.walk * 6f)) * .03f else 0f
+        val breath = if (h.moving) 0f else sin(time * 1.9f) * .006f
+        val hm = horseMeshes[horseVariant.ordinal]
         beginActor(h.x, bob, h.z, h.shownYaw)
-        drawPart(horseBody, 0f, 0f, 0f)
         for ((i, lp) in HorseModel.legPos.withIndex()) {
             val sgn = if (i == 0 || i == 3) 1f else -1f
-            drawPart(horseLeg, lp.first, HorseModel.LEG_Y, lp.second, walk * sgn)
+            drawPart(hm.leg, lp.first, HorseModel.LEG_Y, lp.second, walk * sgn)
         }
-        drawPart(horseTail, 0f, HorseModel.TAIL_Y, HorseModel.TAIL_Z, 0f, sin(time * 2.1f) * 14f)
+        drawPart(hm.body, 0f, breath, 0f)
+        val headRx = if (h.moving) sin(h.walk * 6f - .4f) * 7f else sin(time * 1.5f) * 5f
+        val headRy = if (h.moving) 0f else sin(time * .65f) * 9f
+        drawPart(hm.head, 0f, HorseModel.HEAD_Y + breath, HorseModel.HEAD_Z, headRx, 0f, headRy)
+        drawPart(hm.tail, 0f, HorseModel.TAIL_Y + breath, HorseModel.TAIL_Z, if (h.moving) 10f else 3f, sin(time * 2.3f) * 15f)
     }
 
     private fun drawDog() {
         val sleep = sDogSleep
         val walk = if (sDogMoving) sin(sDogWalk * 12f) * 35f else 0f
         val y = if (sleep) -.13f else if (sDogMoving) abs(sin(sDogWalk * 12f)) * .02f else 0f
+        val dm = dogMeshes[dogGender.ordinal]
         beginActor(sDogX, y, sDogZ, sDogYaw)
-        drawPart(dogBody, 0f, 0f, 0f)
-        if (!sleep) {
-            for ((i, lp) in DogModel.legPos.withIndex()) {
-                val sgn = if (i == 0 || i == 3) 1f else -1f
-                drawPart(dogLeg, lp.first, DogModel.LEG_Y, lp.second, walk * sgn)
-            }
+        if (sleep) {
+            val chestBreath = 1f + sin(time * 1.8f) * .025f
+            drawPart(dm.body, 0f, 0f, 0f, 0f, 0f, 0f, 1f, chestBreath, 1f)
+            drawPart(dm.head, 0f, DogModel.HEAD_Y, DogModel.HEAD_Z, 16f, 8f)
+            drawPart(dm.tail, 0f, DogModel.TAIL_Y, DogModel.TAIL_Z, 14f, 0f)
+            return
         }
-        val wag = if (sleep) 0f else sin(time * (if (sDogMoving) 16f else 11f)) * 35f
-        drawPart(dogTail, 0f, DogModel.TAIL_Y, DogModel.TAIL_Z, 0f, wag)
+        for ((i, lp) in DogModel.legPos.withIndex()) {
+            val sgn = if (i == 0 || i == 3) 1f else -1f
+            drawPart(dm.leg, lp.first, DogModel.LEG_Y, lp.second, walk * sgn)
+        }
+        val breath = if (sDogMoving) 0f else sin(time * 2.8f) * .004f
+        drawPart(dm.body, 0f, breath, 0f)
+        val headRx = if (sDogMoving) -4f + sin(sDogWalk * 12f) * 6f else -3f + sin(time * 2.4f) * 3.5f
+        val headRz = if (sDogMoving) 0f else sin(time * 1.1f) * 12f
+        val headRy = if (sDogMoving) 0f else sin(time * .8f) * 9f
+        drawPart(dm.head, 0f, DogModel.HEAD_Y + breath, DogModel.HEAD_Z, headRx, headRz, headRy)
+        val wagSpeed = if (sDogMoving) 16f else 11f
+        val wag = sin(time * wagSpeed) * 34f
+        drawPart(dm.tail, 0f, DogModel.TAIL_Y + breath, DogModel.TAIL_Z, -6f - abs(sin(time * wagSpeed)) * 6f, wag)
     }
 
     private fun drawRumi(n: ActorSnap) {
         n.shownYaw = approachAngle(n.shownYaw, n.yaw, .12f)
+        if (lying) {
+            beginActor(n.x, 0f, n.z, n.shownYaw)
+            drawPart(rumiBody, 0f, 0f, 0f)
+            drawPart(rumiHead, 0f, VillagerModel.HEAD_Y, 0f)
+            drawPart(rumiArm, -VillagerModel.SHOULDER_X, VillagerModel.SHOULDER_Y, 0f, 0f, -6f)
+            drawPart(rumiArm, VillagerModel.SHOULDER_X, VillagerModel.SHOULDER_Y, 0f, 0f, 6f)
+            return
+        }
         val walk = if (n.moving) sin(n.walk * 6f) else 0f
-        val bob = if (n.moving) abs(walk) * .03f else sin(time * 1.8f) * .005f
+        val bob = if (n.moving) abs(walk) * .028f else 0f
+        val breath = if (n.moving) 0f else sin(time * 1.8f) * .005f
         beginActor(n.x, bob, n.z, n.shownYaw)
+        Matrix.translateM(base, 0, 0f, breath, 0f)
+        rotateBaseAt(0f, 0f, 0f, if (n.moving) walk * 2.2f else 0f)
         drawPart(rumiBody, 0f, 0f, 0f)
-        drawPart(rumiArm, -VillagerModel.SHOULDER_X, VillagerModel.SHOULDER_Y, 0f, walk * 25f, -6f)
-        drawPart(rumiArm, VillagerModel.SHOULDER_X, VillagerModel.SHOULDER_Y, 0f, -walk * 25f, 6f)
+        val headRx = if (n.moving) abs(walk) * 2.5f else sin(time * 1.4f) * 3f
+        val headRy = if (n.moving) walk * 4f else sin(time * .65f) * 7f
+        drawPart(rumiHead, 0f, VillagerModel.HEAD_Y, 0f, headRx, 0f, headRy)
+        val armIdle = if (n.moving) 0f else sin(time * 1.8f) * 3f
+        drawPart(rumiArm, -VillagerModel.SHOULDER_X, VillagerModel.SHOULDER_Y, 0f, walk * 25f + armIdle, -6f)
+        drawPart(rumiArm, VillagerModel.SHOULDER_X, VillagerModel.SHOULDER_Y, 0f, -walk * 25f - armIdle, 6f)
     }
 
     /** Pak Wiryo berdiri di belakang meja lapak, menghadap selatan, sesekali melambai. */
     private fun drawMerchant() {
         val x = STALL_X + 1f
         val z = STALL_Y + .3f
-        beginActor(x, 0f, z, 0f)
-        drawPart(merchantBody, 0f, sin(time * 1.6f) * .006f, 0f)
-        drawPart(merchantArm, -MerchantModel.SHOULDER_X, MerchantModel.SHOULDER_Y, 0f, 0f, -6f)
+        val breath = sin(time * 1.6f) * .006f
         val wave = sin(time * 1.1f)
-        val up = if (wave > .6f) -150f + sin(time * 9f) * 18f else -20f
-        drawPart(merchantArm, MerchantModel.SHOULDER_X, MerchantModel.SHOULDER_Y, 0f, up, 8f)
+        val waving = wave > .6f
+        beginActor(x, 0f, z, 0f)
+        Matrix.translateM(base, 0, 0f, breath, 0f)
+        drawPart(merchantBody, 0f, 0f, 0f)
+        val headRx = if (waving) -3f else sin(time * 1.3f) * 2.5f
+        val headRz = if (waving) -4f else 0f
+        val headRy = if (waving) sin(time * 1.8f) * 6f else sin(time * .75f) * 8f
+        drawPart(merchantHead, 0f, MerchantModel.HEAD_Y, 0f, headRx, headRz, headRy)
+        drawPart(merchantArm, -MerchantModel.SHOULDER_X, MerchantModel.SHOULDER_Y, 0f, sin(time * 1.6f) * 3f, -6f)
+        val up = if (waving) -150f + sin(time * 9f) * 18f else -14f + sin(time * 1.6f) * 3f
+        drawPart(merchantArm, MerchantModel.SHOULDER_X, MerchantModel.SHOULDER_Y, 0f, up, if (waving) 10f else 7f)
     }
 
     private fun drawGaddiel(n: ActorSnap) {
         n.shownYaw = approachAngle(n.shownYaw, n.yaw, .12f)
+        if (lying) {
+            beginActor(n.x, 0f, n.z, n.shownYaw)
+            drawPart(gLeg, -GaddielModel.HIP_X, GaddielModel.HIP_Y, 0f)
+            drawPart(gLeg, GaddielModel.HIP_X, GaddielModel.HIP_Y, 0f)
+            drawPart(gTorso, 0f, 0f, 0f)
+            drawPart(gHead, 0f, GaddielModel.HEAD_Y, 0f)
+            drawPart(gArm, -GaddielModel.SHOULDER_X, GaddielModel.SHOULDER_Y, 0f, 0f, -5f)
+            drawPart(gArm, GaddielModel.SHOULDER_X, GaddielModel.SHOULDER_Y, 0f, 0f, 5f)
+            return
+        }
         val walk = if (n.moving) sin(n.walk * 5.6f) else 0f
         val swing = walk * 34f
-        val bob = if (n.moving) abs(walk) * .04f else sin(time * 2f + 1f) * .006f
+        val bob = if (n.moving) abs(walk) * .036f else 0f
+        val breath = if (n.moving) 0f else sin(time * 2f + 1f) * .005f
         beginActor(n.x, bob, n.z, n.shownYaw)
         drawPart(gLeg, -GaddielModel.HIP_X, GaddielModel.HIP_Y, 0f, swing)
         drawPart(gLeg, GaddielModel.HIP_X, GaddielModel.HIP_Y, 0f, -swing)
+        if (breath != 0f) Matrix.translateM(base, 0, 0f, breath, 0f)
+        if (n.moving) rotateBaseAt(GaddielModel.HIP_Y, 5f, -walk * 6.5f, 0f)
         drawPart(gTorso, 0f, 0f, 0f)
-        drawPart(gHead, 0f, 0f, 0f)
-        drawPart(gArm, -GaddielModel.SHOULDER_X, GaddielModel.SHOULDER_Y, 0f, -swing * .8f, -5f)
-        drawPart(gArm, GaddielModel.SHOULDER_X, GaddielModel.SHOULDER_Y, 0f, swing * .8f, 5f)
+        val headRx = if (n.moving) -2f + abs(walk) * 2f else sin(time * 1.4f + .5f) * 2.5f
+        val headRy = if (n.moving) walk * 4f else sin(time * .65f + .8f) * 6.5f
+        drawPart(gHead, 0f, GaddielModel.HEAD_Y, 0f, headRx, 0f, headRy)
+        val armIdle = if (n.moving) 0f else sin(time * 2f + 1f) * 2.5f
+        drawPart(gArm, -GaddielModel.SHOULDER_X, GaddielModel.SHOULDER_Y, 0f, -swing * .8f + armIdle, -5f)
+        drawPart(gArm, GaddielModel.SHOULDER_X, GaddielModel.SHOULDER_Y, 0f, swing * .8f - armIdle, 5f)
     }
 
     private fun updateCamera(dt: Float) {
