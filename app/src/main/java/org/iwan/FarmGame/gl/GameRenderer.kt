@@ -104,6 +104,13 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
     private lateinit var gTorso: Mesh
     private lateinit var gArm: Mesh
     private lateinit var gHead: Mesh
+    private class SpriteMeshes(k: SpriteKind) {
+        val torso = Mesh(SpriteModel.torso(k))
+        val head = Mesh(SpriteModel.head(k))
+        val arm = Mesh(SpriteModel.arm(k))
+        val leg = Mesh(SpriteModel.leg(k))
+    }
+    private lateinit var spriteMeshes: Array<SpriteMeshes>
     private lateinit var milk: Mesh
     private lateinit var alert: Mesh
     private lateinit var frame: Mesh
@@ -216,6 +223,7 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
         dogMeshes = Array(DogGender.values().size) { DogMeshes(DogGender.values()[it]) }
         rumiBody = Mesh(VillagerModel.body()); rumiHead = Mesh(VillagerModel.head()); rumiArm = Mesh(VillagerModel.arm())
         gLeg = Mesh(GaddielModel.leg()); gTorso = Mesh(GaddielModel.torso()); gArm = Mesh(GaddielModel.arm()); gHead = Mesh(GaddielModel.head())
+        spriteMeshes = Array(SpriteKind.values().size) { SpriteMeshes(SpriteKind.values()[it]) }
         milk = Mesh(milkMarker()); alert = Mesh(alertMarker()); frame = Mesh(tileFrame()); shadow = Mesh(blobShadow())
         droplet = Mesh(MeshBuilder().apply { alpha = .85f; sphere(0f, 0f, 0f, 1f, 1f, 1f, 6, 4, 0xEAF7FF, 0xBFE3F5) })
         ripple = Mesh(MeshBuilder().apply { ring(0f, 0f, 0f, .86f, 1f, 32, 0xFFFFFF) })
@@ -979,6 +987,37 @@ class GameRenderer(private val g: GameState) : GLSurfaceView.Renderer {
         val headRz = if (moving) 0f else sin(time * 1.4f) * 3f
         drawPart(sheepHead, 0f, SheepModel.HEAD_Y + breath, SheepModel.HEAD_Z, headRx, headRz, headRy)
         drawPart(sheepTail, 0f, SheepModel.TAIL_Y + breath, SheepModel.TAIL_Z, 5f + abs(sin(time * 4.2f)) * 5f, sin(time * 4.2f) * 14f)
+    }
+
+    /** Helper siap pakai untuk menggambar Peri Panen ([SpriteKind.NIC], [SpriteKind.FLAK], atau [SpriteKind.NAK]). */
+    fun drawSprite(
+        kind: SpriteKind,
+        x: Float,
+        z: Float,
+        yaw: Float,
+        moving: Boolean = false,
+        walk: Float = 0f,
+        cheering: Boolean = false
+    ) {
+        val sm = spriteMeshes[kind.ordinal]
+        val ph = time + kind.ordinal * .9f
+        val hop = if (cheering) abs(sin(ph * 5.6f)) * .1f else if (moving) abs(sin(walk * 8f)) * .032f else 0f
+        val baseZ = if (kind == SpriteKind.FLAK) 24f else 8f
+        beginActor(x, hop, z, yaw)
+        val swing = if (moving) sin(walk * 8f) * 32f else if (cheering) -abs(sin(ph * 5.6f)) * 14f else 0f
+        drawPart(sm.leg, -kind.hipX, kind.hipY, 0f, swing)
+        drawPart(sm.leg, kind.hipX, kind.hipY, 0f, if (moving) -swing else swing)
+        val bodyBob = if (moving || cheering) 0f else sin(ph * 2.6f) * .01f
+        val leanRz = if (cheering) sin(ph * 5.6f) * 4.5f else if (moving) sin(walk * 8f) * 3f else sin(ph * 1.4f) * 1.8f
+        drawPart(sm.torso, 0f, bodyBob, 0f, 0f, leanRz)
+        val headRx = if (cheering) -3.5f else if (moving) 2.5f else sin(ph * 1.8f) * 3f
+        val headRy = if (moving) sin(walk * 4f) * 4.5f else sin(ph * .9f) * 7f
+        val headRz = if (cheering) sin(ph * 5.6f) * 7f else sin(ph * 1.5f) * 2.5f
+        drawPart(sm.head, 0f, kind.headY + bodyBob, kind.headZ, headRx, headRz, headRy)
+        val armRx = if (cheering) -95f + sin(ph * 11.2f) * 20f else if (moving) -swing * .7f else sin(ph * 2.4f) * 3.5f
+        val armRzOut = baseZ + if (cheering) 10f else sin(ph * 2.2f) * 3f
+        drawPart(sm.arm, -kind.shoulderX, kind.shoulderY + bodyBob, 0f, armRx, -armRzOut)
+        drawPart(sm.arm, kind.shoulderX, kind.shoulderY + bodyBob, 0f, if (cheering) -95f - sin(ph * 11.2f) * 20f else -armRx, armRzOut)
     }
 
     private fun drawHorse() {
